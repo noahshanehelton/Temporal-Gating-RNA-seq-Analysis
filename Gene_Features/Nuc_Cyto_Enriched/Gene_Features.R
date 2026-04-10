@@ -7,17 +7,16 @@ rm(list = ls())
 suppressPackageStartupMessages({
   library(dplyr)
   library(ggplot2)
-  library(ggpubr)   # Statistics
-  library(ggbreak)  # Axis breaks
-  library(biomaRt)  # Ensembl annotations
-  library(stringr)  # String manipulation
-  library(scales)   # Formatting
+  library(ggpubr)   
+  library(ggbreak)  
+  library(biomaRt) 
+  library(stringr)  
+  library(scales)   
 })
 
 # ------------------------------
 # 2. Load and Preprocess Input Data
 # ------------------------------
-# Load enrichment data generated from DESeq2 pipeline
 RNA_Seq_Data <- read.csv("Source_data_upregulated_nuclear_cytoplasmic_enrichment.csv")
 
 # Clean Gene IDs for Ensembl mapping (remove version suffix)
@@ -113,7 +112,7 @@ final_df$Localization <- factor(
 #write.csv(final_df, "Source_Data_Intron_Analysis.csv", row.names = FALSE)
 
 # ------------------------------
-# 6. Publication-Quality Plotting
+# Plotting
 # ------------------------------
 plot_publication_boxplot <- function(data, y_col, y_label, filename_suffix, 
                                      break_point = NULL, 

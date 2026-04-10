@@ -46,6 +46,14 @@ dds <- dds[rowSums(counts(dds)) > 10, ]
 dds <- estimateSizeFactors(dds)
 norm_counts <- counts(dds, normalized = TRUE)
 
+# norm_counts_df <- norm_counts %>%
+#   as.data.frame() %>%
+#   rownames_to_column(var = "gene_id")
+# 
+# 3. Save to a CSV file for external use
+# write.csv(norm_counts_df, file = "timing_normalized_counts.csv", row.names = FALSE)
+# 
+
 avg_counts <- norm_counts %>%
   as.data.frame() %>%
   rownames_to_column("gene_id") %>%
@@ -59,37 +67,30 @@ avg_counts <- norm_counts %>%
 
 time_order <- c("0min", "15min", "30min", "45min", "75min", "105min")
 avg_counts <- avg_counts[, intersect(time_order, colnames(avg_counts))]
-
+avg_counts
 # ==============================================================================
 # 4. FILTERING & SUBSETTING (STRICT REMOVAL OF INTERMEDIATES)
 # ==============================================================================
 
-# 1. Clean subset_df and strictly remove Intermediates/NAs
 subset_clean <- subset_df %>%
   mutate(gene_id_match = gsub("\\..*", "", GeneID)) %>%
   filter(!is.na(Localization)) %>%
   filter(Localization == "Nuclear Enriched" | Localization == "Cyto Enriched") %>%
-  # Ensure we only keep genes that actually exist in our expression matrix
   filter(gene_id_match %in% rownames(avg_counts))
 
-# 2. Extract only the IDs we are keeping
 final_ids <- subset_clean$gene_id_match
 
-# 3. Build Matrices using the clean ID list (This forces perfect alignment)
 avg_mat_filtered <- as.matrix(avg_counts[final_ids, ])
-meta_filtered    <- subset_clean # Already aligned because we built final_ids from it
+meta_filtered    <- subset_clean 
 labels_filtered  <- gene_lookup$gene_name[match(final_ids, gene_lookup$gene_id)]
 
-# 4. Set Factor Levels (Nuclear top, Cyto bottom)
 meta_filtered$Localization <- factor(
   meta_filtered$Localization, 
   levels = c("Nuclear Enriched", "Cyto Enriched")
 )
 
-# 5. Calculate Linear Fold Change (avg + 1) / (0min_avg + 1)
 fc_mat_filtered <- (avg_mat_filtered + 1) / (avg_mat_filtered[, "0min"] + 1)
 
-# Select only the time-points for plotting (Excluding 0min)
 fc_cols <- c("15min", "30min", "45min", "75min", "105min")
 fc_mat_plot <- fc_mat_filtered[, fc_cols]
 

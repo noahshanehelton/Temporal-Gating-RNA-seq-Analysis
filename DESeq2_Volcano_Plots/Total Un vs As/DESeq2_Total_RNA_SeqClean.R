@@ -69,7 +69,7 @@ res_Total_annot <- merge(
 )
 
 # Save Results
-write.csv(res_Total_annot, "DESeq2_Total_As_vs_Un_results.csv", row.names = FALSE)
+#write.csv(res_Total_annot, "DESeq2_Total_As_vs_Un_results.csv", row.names = FALSE)
 
 # ------------------------------
 # 5. Plotting Volcano plot 
@@ -150,5 +150,7 @@ print(p)
 #   height =7, 
 #   dpi = 600
 # )
-sum(res_Total_annot$log2FoldChange >= 0.585 & res_Total_annot$padj <= 0.05 & res_Total_annot$gene_type == 'protein_coding', na.rm = TRUE)
+sum(res_Total_annot$log2FoldChange >= 0.585 & res_Total_annot$padj < 0.05 & res_Total_annot$gene_type == 'protein_coding', na.rm = TRUE)
+sum(res_Total_annot$log2FoldChange <= -0.585 & res_Total_annot$padj <= 0.05 & res_Total_annot$gene_type == 'protein_coding', na.rm = TRUE)
+
 sessionInfo()

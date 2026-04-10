@@ -134,4 +134,4 @@ Final_Subset <- Merged_Data %>%
   )
 
 View(Final_Subset)
-write.csv(Final_Subset, file = "As_Un_Nuc_Cyto_Counts.csv", row.names = FALSE)
+#write.csv(Final_Subset, file = "As_Un_Nuc_Cyto_Counts.csv", row.names = FALSE)

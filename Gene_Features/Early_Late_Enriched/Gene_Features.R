@@ -7,19 +7,19 @@ rm(list = ls())
 suppressPackageStartupMessages({
   library(dplyr)
   library(ggplot2)
-  library(ggpubr)   # Statistics
-  library(ggbreak)  # Axis breaks
-  library(biomaRt)  # Ensembl annotations
-  library(stringr)  # String manipulation
-  library(scales)   # Formatting
+  library(ggpubr)  
+  library(ggbreak)  
+  library(biomaRt)  
+  library(stringr)  
+  library(scales)  
 })
 
 # ------------------------------
 # 2. Load and Preprocess Input Data
 # ------------------------------
 # Load enrichment data generated from DESeq2 pipeline
-RNA_Seq_Data <- read.csv("Source_data_upregulated_nuclear_cytoplasmic_enrichment.csv")
-
+RNA_Seq_Data <- read.csv("Source_Data_Localization_Timing_merged_df.csv")
+head(RNA_Seq_Data)
 # Clean Gene IDs for Ensembl mapping (remove version suffix)
 RNA_Seq_Data <- RNA_Seq_Data %>%
   mutate(gene_base = sub("\\..*$", "", GeneID))
@@ -34,7 +34,7 @@ options(timeout = 10000)
 ensembl <- useEnsembl(biomart = "ensembl", 
                       dataset = "hsapiens_gene_ensembl", mirror= 'uswest')
 
-listMarts(ensembl)
+
 #Version: 
 # 3a. Identify Principal Transcripts
 # Fetch candidates to determine the representative isoform per gene
@@ -85,11 +85,8 @@ gene_analysis_df <- structure_raw %>%
   inner_join(principal_transcripts, by = "ensembl_transcript_id") %>%
   group_by(ensembl_gene_id, ensembl_transcript_id, external_gene_name) %>%
   summarise(
-    # Total DNA footprint (Genomic Span)
     full_gene_length = first(end_position) - first(start_position),
-    # Spliced mRNA length
     mRNA_length = first(transcript_length.x),
-    # Intron count = total exons minus 1
     intron_count = n() - 1,
     .groups = "drop"
   )
@@ -102,18 +99,15 @@ final_df <- RNA_Seq_Data %>%
   inner_join(principal_transcripts, by = c("gene_base" = "ensembl_gene_id")) %>%
   inner_join(gene_analysis_df, by = c("gene_base" = "ensembl_gene_id"))
 
-# Standardize Localization Factors for Plotting
-final_df$Localization <- factor(
-  final_df$Localization,
-  levels = c("Cyto Enriched", "Intermediate/Balanced", "Nuclear Enriched"), 
-  labels = c("Cytoplasmic", "Intermediate", "Nuclear")
+# Standardize Timing Factors for Plotting
+final_df$Timing <- factor(
+  final_df$Timing,
+  levels = c("Early", "Late") 
 )
 
-# Export processed source data
-#write.csv(final_df, "Source_Data_Intron_Analysis.csv", row.names = FALSE)
 
 # ------------------------------
-# 6. Publication-Quality Plotting
+# Plot function
 # ------------------------------
 plot_publication_boxplot <- function(data, y_col, y_label, filename_suffix, 
                                      break_point = NULL, 
@@ -121,9 +115,9 @@ plot_publication_boxplot <- function(data, y_col, y_label, filename_suffix,
                                      compression = 0.25,
                                      fontsize = 24) { 
   
-  my_colors <- c("Cytoplasmic" = "blue", "Intermediate" = "grey", "Nuclear" = "red")
+  my_colors <- c("Early" = "#6BAED6", "Late" = "#FC9272")
   
-  p <- ggplot(data, aes(x = Localization, y = .data[[y_col]], color = Localization)) +
+  p <- ggplot(data, aes(x = Timing, y = .data[[y_col]], color = Timing)) +
     geom_boxplot(width = 0.6, size = 0.8, fill = "white", 
                  outlier.shape = 19, outlier.size = 1.5, outlier.alpha = 0.7) +
     scale_color_manual(values = my_colors) +
@@ -177,7 +171,7 @@ p3 <- plot_publication_boxplot(plot_data, "full_gene_length", "Gene Length (bp)"
 
 # Summary Table Calculation
 summary_table <- final_df %>%
-  group_by(Localization) %>%
+  group_by(Timing) %>%
   summarise(
     Count          = n(),
     Mean_Introns   = mean(intron_count, na.rm = TRUE),
@@ -191,14 +185,14 @@ print(summary_table)
 #write.csv(summary_table, "Summary_Statistics_Introns.csv", row.names = FALSE)
 
 # Statistical Testing (ANOVA/Tukey)
-tukey_intron   <- TukeyHSD(aov(intron_count ~ Localization, data = plot_data))
-tukey_tx_len   <- TukeyHSD(aov(transcript_length ~ Localization, data = plot_data))
-tukey_gene_len <- TukeyHSD(aov(full_gene_length ~ Localization, data = plot_data))
+tukey_intron   <- TukeyHSD(aov(intron_count ~ Timing, data = plot_data))
+tukey_tx_len   <- TukeyHSD(aov(transcript_length ~ Timing, data = plot_data))
+tukey_gene_len <- TukeyHSD(aov(full_gene_length ~ Timing, data = plot_data))
 
 # Non-parametric Testing (Wilcoxon)
-wilcox_intron   <- pairwise.wilcox.test(plot_data$intron_count, plot_data$Localization, p.adjust.method = "holm")
-wilcox_tx_len   <- pairwise.wilcox.test(plot_data$transcript_length, plot_data$Localization, p.adjust.method = "holm")
-wilcox_gene_len <- pairwise.wilcox.test(plot_data$full_gene_length, plot_data$Localization, p.adjust.method = "holm")
+wilcox_intron   <- pairwise.wilcox.test(plot_data$intron_count, plot_data$Timing, p.adjust.method = "holm")
+wilcox_tx_len   <- pairwise.wilcox.test(plot_data$transcript_length, plot_data$Timing, p.adjust.method = "holm")
+wilcox_gene_len <- pairwise.wilcox.test(plot_data$full_gene_length, plot_data$Timing, p.adjust.method = "holm")
 
 # Record Session Metadata
 sessionInfo()

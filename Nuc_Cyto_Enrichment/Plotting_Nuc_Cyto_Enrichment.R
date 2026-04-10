@@ -9,7 +9,7 @@ library(ggrepel)
 library(dplyr)
 library(scales)
 library(tidyr)
-
+library(stringr)
 
 # ------------------------------
 # 2. Load and Prepare Data
@@ -24,11 +24,18 @@ Upregulated <- DESeq_Total_As_vs_Un %>%
   arrange(desc(log2FoldChange))
 
 # Load Nuc Cyto and get rid of low abundance reads
+counts <- read.csv('all_counts.csv')
+colnames(counts)
 Nuc_Cyto_counts <- read.csv('As_Un_Nuc_Cyto_Counts.csv') %>%
   filter(As_NucReads > 10, As_CytoReads > 10, Un_NucReads > 10, Un_CytoReads > 10)
 
-colnames(Nuc_Cyto_counts)  
-
+Nuc_Cyto_counts <- Nuc_Cyto_counts %>%
+  left_join(counts %>% select(Geneid, gene_type), 
+            by = c("GeneID" = "Geneid")) %>%
+  filter(gene_name %in% c('NEAT1', 'GAPDH', 'MALAT1') |
+           gene_type == 'protein_coding' & !str_detect(gene_name, "^MT-"))
+# Verify the column was added
+colnames(Nuc_Cyto_counts)
 
 # Filter only upregulated and protein coding (Also Keeping MALAT1/NEAT1 & GAPDH as fiduciary references)
 Upregulated <- DESeq_Total_As_vs_Un %>% 
@@ -186,12 +193,12 @@ Unstressed_enrichment <- Nuc_Cyto_counts %>%
 # ------------------------------
 #  Merge with Upregulated Genes
 # ------------------------------
-df_plot <- Unstressed_enrichment %>%
-  inner_join(Upregulated %>% select(gene_name, padj, log2FoldChange), by = "gene_name") %>%
-  drop_na()
-
+# df_plot <- Unstressed_enrichment %>%
+#   full_join(Upregulated %>% select(gene_name, padj, log2FoldChange), by = "gene_name") %>%
+#   drop_na()
+df_plot <- Unstressed_enrichment
 # Save Source Data: Note that it contains MALAT1, GAPDH, and NEAT1
-write.csv(df_plot, 'Source_data_upregulated_nuclear_cytoplasmic_enrichment_unstressed.csv')
+#write.csv(df_plot, 'Source_data_nuclear_cytoplasmic_enrichment_unstressed.csv')
 
 
 
@@ -244,7 +251,7 @@ label_data <- df_plot %>%
 
 # Build the Scatter Plot
 p_main <- ggplot(df_plot, aes(x = Un_CytoReads, y = Un_NucReads, color = Un_log2_nuc_cyto)) +
-  geom_point(alpha = 0.7, size = 4) +
+  geom_point(alpha = 0.7, size = 2) +
   
   # Log scales for visualization of wide read ranges
   scale_x_log10(labels = trans_format("log10", math_format(10^.x))) +
@@ -290,4 +297,4 @@ p_main <- ggplot(df_plot, aes(x = Un_CytoReads, y = Un_NucReads, color = Un_log2
 p_main
 
 # Save final plot
-#ggsave("Nuc_Cyto_Upregulated_Genes_Enrichment_Unstressed.png", plot = p_main, width = 14, height = 10, dpi = 600)
+ggsave("Nuc_Cyto_Upregulated_Genes_Enrichment_Unstressed.png", plot = p_main, width = 14, height = 10, dpi = 600)

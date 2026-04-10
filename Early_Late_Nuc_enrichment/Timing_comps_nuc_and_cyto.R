@@ -18,50 +18,49 @@ Nuc_over_cyto <- read.csv("Source_data_upregulated_nuclear_cytoplasmic_enrichmen
 early <- read.csv("SourceData_DESeq2_Early.csv")
 late <- read.csv("SourceData_DESeq2_Late.csv")
 
-# 1. Filter Early: Up + Sig + Protein Coding
+#Filter Early: Up + Sig + Protein Coding, get rid of noise and anything that could mess up merging 
 early_up <- early %>%
   filter(
     padj < 0.05, 
     log2FoldChange >= 0.585,
     gene_biotype == "protein_coding",
-    !is.na(gene_name),        # Drop formal NA
-    gene_name != ""           # Drop empty strings  
+    !is.na(gene_name),        
+    gene_name != ""             
   ) %>%
   select(gene_name, log2FC_early = log2FoldChange, padj_early = padj)
 
-# 2. Filter Late: Up + Sig + Protein Coding
+# Filter Late: Up + Sig + Protein Coding
 late_up <- late %>%
   filter(
     padj < 0.05, 
     log2FoldChange >= 0.585,
     gene_biotype == "protein_coding",
-    !is.na(gene_name),        # Drop formal NA
-    gene_name != ""           # Drop empty strings   
+    !is.na(gene_name),        
+    gene_name != ""            
   ) %>%
   select(gene_name, log2FC_late = log2FoldChange, padj_late = padj)
 
 
-# 1. Full Join the two UP-regulated, protein-coding lists
-# This keeps genes that are in Early-only, Late-only, OR both.
+# Full Join the two UP-regulated, protein-coding lists, keeping early and late genes
 merged_timing <- full_join(early_up, late_up, by = "gene_name")
 
-# 2. Apply Greedy Timing Logic
-# If it has an Early value, it's "Early". 
-# If it ONLY has a Late value, it's "Late".
+# Define early and late, classify early if appears in early even if it is sustained
 merged_timing <- merged_timing %>%
   mutate(Timing = case_when(
-    !is.na(log2FC_early) ~ "Early",  # Greedy: Catches 'Early-only' AND 'Both'
-    !is.na(log2FC_late)  ~ "Late"   # Only catches what's left (Late-only)
+    !is.na(log2FC_early) ~ "Early",  
+    !is.na(log2FC_late)  ~ "Late"   
   ))
 
-# 3. Final Merge with your Localization data
+# Merge with localization data
 final_df <- Nuc_over_cyto %>%
   inner_join(merged_timing, by = "gene_name")
 
 # Check the distribution
 table(final_df$Timing)
-write.csv(final_df, file = 'Source_Data_Localization_Timing_merged_df.csv', row.names = FALSE)
+#Save
+#write.csv(final_df, file = 'Source_Data_Localization_Timing_merged_df.csv', row.names = FALSE)
 
+#plot
 theme_pub <- theme_classic(base_size = 20) +
   theme(
     text = element_text(family = "sans"),
@@ -114,14 +113,12 @@ p_polished <- ggplot(final_df, aes(x = Timing, y = As_log2_nuc_cyto)) +
 print(p_polished)
 
 
-ggsave('Early_Late_vs_nuc_cyto_low_threshold.png', plot = p_polished, dpi = 600, height = 8, width = 4)
+#ggsave('Early_Late_vs_nuc_cyto_low_threshold.png', plot = p_polished, dpi = 600, height = 8, width = 4)
 
 
 # ------------------------------
 # 4. Statistical Analysis
 # ------------------------------
-
-# Display summary stats
 print("Summary Statistics by Timing Group:")
 summary_stats <- final_df %>%
   group_by(Timing) %>%
